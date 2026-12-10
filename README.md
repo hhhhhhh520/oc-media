@@ -108,7 +108,7 @@ OpenCode loads the plugin from that directory as-is.
 {
   "plugins": [
     {
-      "package": "oc-media@latest",
+      "package": "/absolute/path/to/opencode-oc-media",
       "options": {
         "maxBytes": 20971520,     // largest media file attached inline (default 20 MiB —
                                   // OpenCode's own media limit / Gemini inline budget)
@@ -200,7 +200,7 @@ bun run typecheck # tsc --noEmit
 
 ```jsonc
 // <test-dir>/opencode.jsonc
-{ "plugins": ["E:/path/to/oc-media"] }
+{ "plugins": ["/path/to/opencode-oc-media"] }
 ```
 
 Then `opencode run` in that directory. Two caveats learned the hard way:

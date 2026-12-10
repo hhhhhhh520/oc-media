@@ -57,7 +57,7 @@ git clone https://github.com/hhhhhhh520/opencode-oc-media.git
 {
   "plugins": [
     {
-      "package": "oc-media@latest",
+      "package": "/path/to/opencode-oc-media",
       "options": {
         "maxBytes": 20971520,     // 内联附件的最大媒体文件大小（默认 20 MiB——
                                   // 即 OpenCode 自身的媒体上限 / Gemini 内联预算）
@@ -101,7 +101,7 @@ bun run typecheck # tsc --noEmit
 
 ```jsonc
 // <test-dir>/opencode.jsonc
-{ "plugins": ["E:/path/to/oc-media"] }
+{ "plugins": ["/path/to/opencode-oc-media"] }
 ```
 
 然后在该目录运行 `opencode run`。两个踩过坑的注意事项：
