@@ -105,3 +105,5 @@ bun run typecheck # tsc --noEmit
 - 包根目录的 `index.ts` 桶文件是必需的：OpenCode 的加载器对本地目录插件按根文件候选（`server`，其次 `index`）解析，并忽略目录来源的 `package.json` 的 `exports` 映射——目录里没有根 `index` 的插件会解析失败且静默无声。
 
 架构笔记见 [AGENTS.md](AGENTS.md)。
+
+如果新版 OpenCode 发布后插件还没来得及适配，[适配手册](ADAPTATION.zh-CN.md) 说明了工作原理和逐步排查方法——你（或你的 AI）照着做就能自己修，不必等维护者。

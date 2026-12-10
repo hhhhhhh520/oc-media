@@ -187,3 +187,8 @@ Then `opencode run` in that directory. Two caveats learned the hard way:
   resolve silently.
 
 Architecture notes live in [AGENTS.md](AGENTS.md).
+
+If a new OpenCode release breaks media delivery before this plugin is adapted,
+[ADAPTATION.md](ADAPTATION.md) explains the mechanism and gives a step-by-step
+adaptation playbook — written so you (or your AI) can fix it without waiting
+for maintainers.
