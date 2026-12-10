@@ -4,7 +4,7 @@
 
 **[OpenCode](https://opencode.ai) 插件：** 让原生 `read` 工具能读取**音频**和**视频**文件——就像它现在读取图片和 PDF 一样——并根据 OpenCode 从 [models.dev](https://models.dev) 得到的模型目录，为每个模型调整 Read 工具自身的描述。
 
-本仓库是针对 **OpenCode v2.5.x** 适配的活跃维护分支，基于 [wodnerpie/oc-media](https://github.com/wodnerpie/oc-media)（MIT 许可证）。本仓库未发布到 npm，见[安装](#安装)。
+本仓库是针对 **OpenCode v2.5.x** 适配的活跃维护分支，基于 [wodnerpie/oc-media](https://github.com/wodnerpie/oc-media)（MIT 许可证）。本仓库已发布到 npm（`@scsndbb/oc-media`），见[安装](#安装)。
 
 没有任何模型名单是写死的。插件按会话、逐个模型询问：*“这个模型能内联读取音视频吗？”*——然后据此行事：
 
@@ -17,17 +17,25 @@
 
 ## 安装
 
-本仓库未发布到 npm：npm 上的 `oc-media` 包是原作者的发布版本（0.1.2），**不包含**本仓库的 v2.4/v2.5 适配。请克隆本仓库并让 OpenCode 加载你的检出目录：
+```jsonc
+// opencode.json(c)
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["@scsndbb/oc-media@latest"]
+}
+```
+
+注意：不带作用域的 `oc-media` npm 包是原作者的旧发布版本（0.1.2），**不包含**本仓库的 v2.4/v2.5 适配——请使用上面的作用域包名。
+
+想从检出目录运行（拿最新未发布代码、调试）？克隆本仓库并让 OpenCode 加载你的检出目录：
 
 ```sh
 git clone https://github.com/hhhhhhh520/opencode-oc-media.git
 ```
 
 ```jsonc
-// opencode.json(c)
 {
-  "$schema": "https://opencode.ai/config.json",
-  "plugins": ["/path/to/opencode-oc-media"]
+  "plugins": ["/absolute/path/to/opencode-oc-media"]
 }
 ```
 

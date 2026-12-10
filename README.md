@@ -9,7 +9,7 @@ derives from [models.dev](https://models.dev).
 
 This repository is the actively maintained fork adapted for **OpenCode v2.5.x**,
 based on [wodnerpie/oc-media](https://github.com/wodnerpie/oc-media) (MIT licensed).
-It is not published to npm — see [Install](#install).
+Published on npm as `@scsndbb/oc-media` — see [Install](#install).
 
 No model lists are hardcoded. The plugin asks, per session, per model: *"can this model ingest
 inline audio/video?"* — and behaves accordingly:
@@ -23,19 +23,27 @@ inline audio/video?"* — and behaves accordingly:
 
 ## Install
 
-This repository is not published to npm: the `oc-media` npm package is the
-original author's release (0.1.2) and does **not** include the v2.4/v2.5
-adaptations in this repository. Clone this repository and point OpenCode at
-your checkout instead:
+```jsonc
+// opencode.json(c)
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["@scsndbb/oc-media@latest"]
+}
+```
+
+Note: the unscoped `oc-media` npm package is the original author's older
+release and does **not** include the v2.4/v2.5 adaptations in this repository
+— use the scoped package above.
+
+Prefer running from a checkout (latest unreleased code, debugging)? Clone
+this repository and point OpenCode at your checkout instead:
 
 ```sh
 git clone https://github.com/hhhhhhh520/opencode-oc-media.git
 ```
 
 ```jsonc
-// opencode.json(c)
 {
-  "$schema": "https://opencode.ai/config.json",
   "plugins": ["/absolute/path/to/opencode-oc-media"]
 }
 ```
