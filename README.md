@@ -11,6 +11,8 @@ This repository is the actively maintained fork adapted for **OpenCode v2.5.x**,
 based on [wodnerpie/oc-media](https://github.com/wodnerpie/oc-media) (MIT licensed).
 Published on npm as `@scsndbb/oc-media` — see [Install](#install).
 
+![Demo: OpenCode reads a video file with oc-media — the model describes the frames and narration](assets/demo.gif)
+
 No model lists are hardcoded. The plugin asks, per session, per model: *"can this model ingest
 inline audio/video?"* — and behaves accordingly:
 

@@ -6,6 +6,8 @@
 
 本仓库是针对 **OpenCode v2.5.x** 适配的活跃维护分支，基于 [wodnerpie/oc-media](https://github.com/wodnerpie/oc-media)（MIT 许可证）。本仓库已发布到 npm（`@scsndbb/oc-media`），见[安装](#安装)。
 
+![演示：OpenCode 通过 oc-media 读取视频文件，模型描述画面与旁白](assets/demo.gif)
+
 没有任何模型名单是写死的。插件按会话、逐个模型询问：*“这个模型能内联读取音视频吗？”*——然后据此行事：
 
 | 当前模型… | 对音视频文件使用 `read` 时 | Read 工具描述的说法 |
