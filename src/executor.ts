@@ -144,8 +144,17 @@ export function createEffectRead(deps: EffectExecutorDeps): EffectWrappedRead {
       // over; a denial propagates its error unchanged.
       if (!isInternal(absolute)) {
         const outcome = yield* Effect.result(native(input, context))
-        if (Result.isSuccess(outcome)) return outcome.success
-        if (!isNativeBinaryFileFailure(outcome.failure)) return yield* Effect.fail(outcome.failure)
+        if (Result.isSuccess(outcome)) {
+          // Since OpenCode v2.5.x the native read itself ingests audio/video
+          // and succeeds, returning a typed media result. Returning it
+          // directly would bypass stash/injection, and core dispatch then
+          // strips it on every api except generate-content/interactions.
+          // The approval has happened, so fall through and let the media
+          // path below re-read and deliver the file our way.
+          if (!isNativeMediaSuccess(outcome.success, modality)) return outcome.success
+        } else if (!isNativeBinaryFileFailure(outcome.failure)) {
+          return yield* Effect.fail(outcome.failure)
+        }
       }
 
       const outputFormat = deps.outputFormat?.() ?? "media"
@@ -195,6 +204,19 @@ export function createEffectRead(deps: EffectExecutorDeps): EffectWrappedRead {
       }
     })
   }
+}
+
+/** Did the native read succeed by ingesting this audio/video file itself? */
+function isNativeMediaSuccess(result: unknown, modality: MediaModality): boolean {
+  if (result === null || typeof result !== "object") return false
+  const output = (result as { output?: unknown }).output
+  if (output === null || typeof output !== "object") return false
+  const descriptor = output as { type?: unknown; mime?: unknown }
+  return (
+    descriptor.type === "media" &&
+    typeof descriptor.mime === "string" &&
+    modalityOfMime(descriptor.mime) === modality
+  )
 }
 
 function mediaModality(mime: string): MediaModality | null {

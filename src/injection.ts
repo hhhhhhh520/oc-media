@@ -234,6 +234,22 @@ export function isChatShapedPackage(pkg: string | undefined): boolean {
   return CHAT_SHAPED_PACKAGES.some((name) => pkg === name || pkg.startsWith(`${name}/`))
 }
 
+/**
+ * Packages whose typed media parts survive OpenCode core dispatch. Since
+ * v2.5.x, core strips audio/video parts unless the model's api is
+ * `generate-content` or `interactions` (both Google packages) — every other
+ * route must deliver media through raw-body injection instead.
+ */
+const TYPED_SAFE_PACKAGES = [
+  "@opencode/ai/providers/google",
+  "@opencode/ai/providers/google/interactions",
+] as const
+
+export function isTypedSafePackage(pkg: string | undefined): boolean {
+  if (typeof pkg !== "string" || pkg.length === 0) return false
+  return TYPED_SAFE_PACKAGES.some((name) => pkg === name || pkg.startsWith(`${name}/`))
+}
+
 export interface ChatBodyLike {
   messages?: unknown
 }
@@ -303,6 +319,90 @@ export function injectMediaIntoChatBody(
   }
   flushAudio()
   if (rewritten.length !== messages.length) body.messages = rewritten
+  return injected
+}
+
+export function mediaPartsForResponses(media: StashedMedia): unknown[] {
+  const modality = modalityOfStashed(media)
+  if (modality === "audio") {
+    return [{ type: "input_audio", input_audio: { data: media.base64, format: audioFormatOf(media.mime) } }]
+  }
+  if (modality === "video") {
+    return [{ type: "input_video", video_url: `data:${media.mime};base64,${media.base64}` }]
+  }
+  return []
+}
+
+function responsesPartsForText(
+  text: string,
+  stash: MediaStash,
+  sessionId: string,
+  allowed: ReadonlySet<MediaModality>,
+  budget: number,
+): unknown[] {
+  if (budget <= 0) return []
+  const media = stash.find(text, sessionId)
+  if (!media) return []
+  const modality = modalityOfStashed(media)
+  if (modality === null || !allowed.has(modality)) return []
+  return mediaPartsForResponses(media)
+}
+
+function noteTextsOf(item: Record<string, unknown>): string[] {
+  const texts: string[] = []
+  for (const field of ["output", "content"] as const) {
+    const value = item[field]
+    if (typeof value === "string") texts.push(value)
+    else if (Array.isArray(value)) {
+      for (const part of value) {
+        if (part !== null && typeof part === "object" && typeof (part as { text?: unknown }).text === "string") {
+          texts.push((part as { text: string }).text)
+        }
+      }
+    }
+  }
+  return texts
+}
+
+/**
+ * Splice stashed media into an OpenAI Responses-shaped request body
+ * (`input[]` items). Tool results ride as `function_call_output` items whose
+ * output carries the stash note; the media itself is delivered in a
+ * synthetic user item after the tool-result group, mirroring the audio
+ * placement that gateways accept. Mutates the body; returns parts injected.
+ */
+export function injectMediaIntoResponsesBody(
+  body: { input?: unknown },
+  stash: MediaStash,
+  sessionId: string,
+  allowed: ReadonlySet<MediaModality>,
+  maxParts: number,
+): number {
+  const input = body.input
+  if (!Array.isArray(input) || maxParts <= 0 || allowed.size === 0) return 0
+  let injected = 0
+  const rewritten: unknown[] = []
+  const pending: unknown[] = []
+  const flush = () => {
+    if (pending.length > 0) rewritten.push({ role: "user", content: pending.splice(0) })
+  }
+  const isToolResult = (item: Record<string, unknown> | undefined): boolean =>
+    item?.type === "function_call_output" || item?.role === "tool"
+  for (const raw of input) {
+    const item =
+      raw !== null && typeof raw === "object" ? (raw as Record<string, unknown>) : undefined
+    if (!isToolResult(item)) flush()
+    rewritten.push(raw)
+    if (!item || !isToolResult(item) || injected >= maxParts) continue
+    for (const text of noteTextsOf(item)) {
+      if (injected >= maxParts) break
+      const parts = responsesPartsForText(text, stash, sessionId, allowed, maxParts - injected)
+      pending.push(...parts)
+      injected += parts.length
+    }
+  }
+  flush()
+  if (rewritten.length !== input.length) body.input = rewritten
   return injected
 }
 

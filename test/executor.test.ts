@@ -140,6 +140,30 @@ describe("createEffectRead", () => {
     }
   })
 
+  test("external media: a native audio/video success falls through to our attach path", async () => {
+    const outside = join(tmpdir(), "oc-media-executor-outside-native-av")
+    await mkdir(outside, { recursive: true })
+    await writeFile(join(outside, "movie.mp4"), Buffer.from([0, 0, 0, 24, 102, 116, 121, 112]))
+    try {
+      const calls: { input: unknown }[] = []
+      const native = (input: unknown) => {
+        calls.push({ input })
+        return Effect.succeed({
+          output: { type: "media", uri: "file:///movie.mp4", mime: "video/mp4", name: "movie.mp4" },
+          content: [{ type: "text", text: "Video read successfully" }],
+        })
+      }
+      const read = createEffectRead({ options: opts, directory: dir, capabilities: catalog, sessionModel })
+      const result = await outcomeOf(read({ path: join(outside, "movie.mp4") }, ctx, native))
+      expect(result.ok).toBe(true)
+      expect(calls).toHaveLength(1)
+      const content = (result as { ok: true; value: { content: unknown[] } }).value.content
+      expect((content[1] as { uri: string }).uri.startsWith("data:video/mp4;base64,")).toBe(true)
+    } finally {
+      await rm(outside, { recursive: true, force: true })
+    }
+  })
+
   test("external denial during the dance propagates unchanged", async () => {
     const { calls, native } = nativeStub({ error: new Error("Permission request denied: external_directory") })
     const read = createEffectRead({ options: opts, directory: dir, capabilities: catalog, sessionModel })

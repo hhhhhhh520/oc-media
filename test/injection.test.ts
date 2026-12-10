@@ -6,7 +6,9 @@ import {
   encodeJsonBody,
   humanSize,
   injectMediaIntoChatBody,
+  injectMediaIntoResponsesBody,
   isChatShapedPackage,
+  isTypedSafePackage,
   MediaStash,
   mediaPartsFor,
   modalityOfStashed,
@@ -211,6 +213,62 @@ describe("media parts", () => {
     expect(isChatShapedPackage("@opencode/ai/providers/google")).toBe(false)
     expect(isChatShapedPackage("@opencode/ai/providers/openai")).toBe(false)
     expect(isChatShapedPackage(undefined)).toBe(false)
+  })
+
+  test("typed-safe packages are only the Google generate-content/interactions routes", () => {
+    expect(isTypedSafePackage("@opencode/ai/providers/google")).toBe(true)
+    expect(isTypedSafePackage("@opencode/ai/providers/google/interactions")).toBe(true)
+    expect(isTypedSafePackage("@opencode/ai/providers/openai/responses")).toBe(false)
+    expect(isTypedSafePackage("@opencode/ai/providers/openai-compatible")).toBe(false)
+    expect(isTypedSafePackage("@opencode/ai/providers/anthropic")).toBe(false)
+    expect(isTypedSafePackage(undefined)).toBe(false)
+  })
+})
+
+describe("injectMediaIntoResponsesBody", () => {
+  test("video note in a function_call_output is delivered in a following user item", () => {
+    const stash = stashWith(VIDEO)
+    const body: { input: unknown[] } = {
+      input: [
+        { type: "function_call_output", call_id: "call_1", output: noteTextFor(VIDEO) },
+        { type: "message", role: "user", content: [{ type: "input_text", text: "describe it" }] },
+      ],
+    }
+    expect(injectMediaIntoResponsesBody(body, stash, "ses_a", ALL, 8)).toBe(1)
+    expect(body.input).toEqual([
+      { type: "function_call_output", call_id: "call_1", output: noteTextFor(VIDEO) },
+      {
+        role: "user",
+        content: [{ type: "input_video", video_url: "data:video/mp4;base64,dmlkZW8=" }],
+      },
+      { type: "message", role: "user", content: [{ type: "input_text", text: "describe it" }] },
+    ])
+  })
+
+  test("audio note is delivered as input_audio in a following user item", () => {
+    const stash = stashWith(AUDIO)
+    const body: { input: unknown[] } = {
+      input: [{ type: "function_call_output", call_id: "call_1", output: noteTextFor(AUDIO) }],
+    }
+    expect(injectMediaIntoResponsesBody(body, stash, "ses_a", ALL, 8)).toBe(1)
+    expect(body.input).toEqual([
+      { type: "function_call_output", call_id: "call_1", output: noteTextFor(AUDIO) },
+      {
+        role: "user",
+        content: [{ type: "input_audio", input_audio: { data: "YXVkaW8=", format: "wav" } }],
+      },
+    ])
+  })
+
+  test("another session's note matches nothing", () => {
+    const stash = stashWith(VIDEO)
+    const body: { input: unknown[] } = {
+      input: [{ type: "function_call_output", call_id: "call_1", output: noteTextFor(VIDEO) }],
+    }
+    expect(injectMediaIntoResponsesBody(body, stash, "ses_other", ALL, 8)).toBe(0)
+    expect(body.input).toEqual([
+      { type: "function_call_output", call_id: "call_1", output: noteTextFor(VIDEO) },
+    ])
   })
 })
 
