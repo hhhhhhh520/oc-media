@@ -1,0 +1,107 @@
+# oc-media
+
+[English](README.md) | **简体中文**
+
+**[OpenCode](https://opencode.ai) 插件：** 让原生 `read` 工具能读取**音频**和**视频**文件——就像它现在读取图片和 PDF 一样——并根据 OpenCode 从 [models.dev](https://models.dev) 得到的模型目录，为每个模型调整 Read 工具自身的描述。
+
+没有任何模型名单是写死的。插件按会话、逐个模型询问：*“这个模型能内联读取音视频吗？”*——然后据此行事：
+
+| 当前模型… | 对音视频文件使用 `read` 时 | Read 工具描述的说法 |
+|---|---|---|
+| **能读取这类媒体**（例如 Gemini） | 把字节以真实媒体内容附件的形式送入（`Audio/Video read successfully`） | 声称自己能读音视频文件 |
+| **声明支持，但走 OpenAI-Chat 形状的路由**（OpenCode Go、OpenRouter、DeepInfra 等） | 通过**原始请求体**投递字节（在最后一刻拼入 `input_audio` / `video_url` 部件）——模型真的能听见/看见 | 声称自己能读音视频文件 |
+| **无法读取**（例如 Claude、GPT） | 以精确的工具错误失败，错误中点名文件、模态和模型 id | 对音视频**只字不提** |
+| **没有能力数据** | 失败关闭，报“能力未知”错误（另有 `allowUnknown` 逃生口） | 对音视频只字不提 |
+
+## 安装
+
+```jsonc
+// opencode.json(c)
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["oc-media@latest"]
+}
+```
+
+请使用带版本标签的写法——`oc-media@latest`，或锁定某个版本（例如 `oc-media@0.1.0`）——这样 OpenCode 会替你安装包。裸写的 `"oc-media"` 条目不会被自动安装，在包不可用时会被静默跳过。
+
+想用本地拷贝？
+
+```jsonc
+{
+  "plugins": ["E:/path/to/oc-media"]
+}
+```
+
+## 它在底层做了什么
+
+- 插件通过官方的 `ctx.tool.transform` API **包装原生 `read` 工具**。文本文件、图片、PDF、找不到文件时的提示体验（如 “Did you mean…?”）、目录、外部目录权限弹窗——**全部保持与原生逐字节一致**，因为插件捕获的是原执行器并委托它执行。插件只拦截扩展名映射为 `audio/*` 或 `video/*` 的文件。
+- 对可读取的媒体，它返回**与原生工具返回图片/PDF 时相同的结构**（`{ text, 带 data URL 的文件部件 }`），这样 OpenCode 自己的协议层（`toolFileMedia`）就能把它降低为服务商媒体部件；会话中途切换模型时，OpenCode 自己的 `unsupportedParts` 剥离逻辑也能保证历史记录安全。
+- **媒体扩展名从不被盲目信任。** 路由进入媒体路径之前会先做 1 KiB 内容探测（原生二进制规则加上已知容器签名）——所以映射到 `video/mp2t` 的 `.ts` TypeScript 源码，仍归原生文本读取处理，而不会被当成视频拒绝（或被当成假 MPEG 流附件）。
+- **Chat 形状路由的原始请求体投递。** OpenCode 的 OpenAI-Chat 协议适配器会直接拒绝音视频媒体部件（`OpenAI Chat does not support media type audio/wave`）——而且是在任何 HTTP 请求发出之前，所以没有任何钩子能修复类型化请求。在这类路由上（由目录中的传输 `package` 字段判定，绝不写死模型名单），读取结果改为携带一段纯文本备注，字节则进入内存暂存；`http.request` 会话钩子在最后一刻把服务商原生内容部件拼进原始 JSON 请求体。工具读取的音频（`input_audio`）放在整个工具结果组之后的用户消息里；原始音频工具结果保持不变。视频（`video_url`）保持内联。额外那条用户消息只存在于发出的请求中，不进入保存的历史。注入只会对派发模型声明支持的模态触发。**暂存是按会话隔离的**：每条备注都嵌入读取时生成的随机 128 位附件 ID，每个暂存条目都归读取它的会话所有，查找时还会核验归属——所以一个会话的请求永远拿不到另一个会话缓存的媒体，哪怕备注原文一字不差地出现在它的消息里。会话删除时条目即被丢弃，只有该会话的 fork 才能继承。
+- Read 工具的**描述**会在每次派发时通过会话钩子重写，所以有能力的模型能学会*何时*对媒体使用 `read`，而无能力的模型永远看不到它无法兑现的承诺。有媒体能力的模型还会额外得到**一行系统提示**，说明 read 工具可以直接投递音视频、超限文件应该用 FFmpeg 压缩成 MP4/MP3 而不是抽帧——实践证明，单靠工具描述在规划阶段太容易被跳过。
+- 拒绝发生在任何文件读取或权限弹窗**之前**，错误面向模型、措辞明确：
+
+  ```
+  Cannot read "demo/song.mp3": the current model (anthropic/claude-sonnet-4-5) does not
+  support audio input (mime type: audio/mpeg), so the file cannot be attached as inline
+  audio media.
+  ```
+
+  （有能力模型的描述和大小超限错误都会引导智能体用 FFmpeg 把超限文件保守地压缩成 MP4/MP3 并读取压缩后的文件，而不是退而求其次去读抽帧。）
+
+## 选项
+
+```jsonc
+{
+  "plugins": [
+    {
+      "package": "oc-media@latest",
+      "options": {
+        "maxBytes": 20971520,     // 内联附件的最大媒体文件大小（默认 20 MiB——
+                                  // 即 OpenCode 自身的媒体上限 / Gemini 内联预算）
+        "allowUnknown": false,    // 允许为没有能力数据的模型附件媒体吗？
+        "matchAllClaims": true,   // 是否也修剪纯文本模型对图片/PDF 的描述声称
+        "audio": true,            // 按模态的开关
+        "video": true,
+        "inject": true            // 类型层无法承载时，经原始请求体投递媒体（OpenCode Go、OpenRouter 等）
+      }
+    }
+  ]
+}
+```
+
+## 实测记录（OpenCode 2.0.26）
+
+- **无能力的模型上失败关闭**：在运行 claude-haiku 的会话里对 `demo.wav` 使用 `read`，会产生面向模型的拒绝消息，点名实际运行的模型和 mime 类型。已通过 REST 驱动的隔离 `opencode serve` 验证。
+- **有能力的模型上成功附件**：在运行支持视频模型的会话里对 `demo.mp4` 使用 `read`，会以 `[{text "Video read successfully"}, {file data:video/mp4;…}]` 完成——工具结果里是真实媒体字节，和原生图片读取完全一致。
+- **经 OpenCode Go 的原始请求体投递**（`opencode-go/mimo-v2.6-flash`，其类型层会直接拒绝音视频的路由）：对一段对话语音 WAV 使用 `read`，得到了正确转写——*"It's speech… 'Hello friend, welcome to our dubbing game'"*；对一个 2.1 MB 的 MP4 使用 `read`，得到了对实际画面的详细描述（正确识别出 Sintel 预告片的暴风雪开场、黑白画面以及持杖女子）。两者都以 `input_audio` / `video_url` 部件的形式，在类型层拒绝之后、于 `http.request` 钩子处拼进原始请求体投递。
+
+已知限制（内联附件的固有限制，不涉及转码）：
+
+- 大于 `maxBytes` 的媒体会被拒绝，错误文本明确指示智能体用 FFmpeg 压缩（视频用 MP4，音频用 MP3）并读取压缩后的文件。
+- **在 OpenCode Go 上，容器比编码器更重要——而且 MKV/WebM 会被自动处理。** 已实测 `opencode-go/mimo-v2.6-flash`：AV1、VP9、Opus、FLAC、M4A、MP3、WAV 都被模型真正*感知*到（语音被转写、场景被正确描述），但视频*容器*必须是 MP4/WMV/MOV/AVI——MKV 和 WebM 会被网关以 `invalid video format, only mp4/wmv/mov/avi are supported` 拒绝。因此在这类路由上，插件会在投递前**把 MKV/WebM 复用封装成 MP4**：合适的编码器优先流复制（AV1、VP9、Opus 都适用），仅音频转码以挽救 Vorbis（WebM 常见），最后一招全量转码——如果 FFmpeg 实在做不到，则给出明确可操作的错误。这也是 FFmpeg 指引把压缩目标定为 MP4 的原因。
+- **服务商协议 ≠ 目录声称——插件会自愈并照常投递。** 能力数据来自 models.dev，只是模态级别的，它说不了某个具体*传输*的情况。已在测试机上可用的每种传输上实测验证：OpenCode Go（glm-5.3-flash 视频、space-bunny 视频、mimo-v2.6-flash 音频）和 OpenRouter（google/gemini-2.5-flash 视频）都有目录声称支持音视频输入的模型，但每一家都会**在 OpenCode 自己的 OpenAI-Chat 协议降低阶段拒绝类型化媒体部件**，报错 `provider.invalid-request: OpenAI Chat does not support media type audio/wave|video/mp4`。这是类型层的限制，不是模型的限制——所以插件绕路解决：对 Chat 形状的传输（由目录的传输 `package` 字段判定）和任何已学习到拒绝的路由，读取结果携带备注，媒体在 `http.request` 钩子处拼进原始请求体（`input_audio` / `video_url`），OpenCode Go 网关会转发——已实测验证。当某条未知路由上真的学到了拒绝时（第一次尝试），重试会被否决，无法投递的类型化媒体会从后续*发出*的请求中剥离以保证会话继续工作，后续读取改走注入投递。想退回保守的前置拒绝行为，可设置 `"inject": false`。协议原生承载媒体的路由（例如原生 Google 服务商）保持类型化路径。关于缺口的反馈请指向 [issues](https://github.com/wodnerpie/oc-media/issues)。
+- 非常老旧的 OpenCode 构建（V2 插件 API 之前）不受支持；插件找不到原生 `read` 工具时会发出警告并自行禁用。
+
+## 本地开发
+
+```sh
+bun install
+bun test          # 单元+集成测试套件（决策矩阵、描述、包装流程等）
+bun run typecheck # tsc --noEmit
+```
+
+**实测检查。** 把一个测试项目指向你的检出目录：
+
+```jsonc
+// <test-dir>/opencode.jsonc
+{ "plugins": ["E:/path/to/oc-media"] }
+```
+
+然后在该目录运行 `opencode run`。两个踩过坑的注意事项：
+
+- **改插件代码后要重启后台服务**（`opencode service restart`）。服务按位置只编译一次本地插件源码；已编译模块的修改在位置重新加载之前不生效，热重载还可能让新会话拿到之前捕获的工具快照。重启 + 新会话才是权威验证方式。
+- 包根目录的 `index.ts` 桶文件是必需的：OpenCode 的加载器对本地目录插件按根文件候选（`server`，其次 `index`）解析，并忽略目录来源的 `package.json` 的 `exports` 映射——目录里没有根 `index` 的插件会解析失败且静默无声。
+
+架构笔记见 [AGENTS.md](AGENTS.md)。

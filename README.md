@@ -1,5 +1,7 @@
 # oc-media
 
+**English** | [简体中文](README.zh-CN.md)
+
 **[OpenCode](https://opencode.ai) plugin:** teaches the native `read` tool to ingest **audio**
 and **video** files — exactly like it already ingests images and PDFs — and adapts the Read
 tool's own description to each model's real capabilities, using the model catalog OpenCode
