@@ -95,3 +95,9 @@ Seams (test here): `decide` matrix, `describeReadTool` text, capability derivati
 `createEffectRead` flows with a stubbed native executor, `injectMediaIntoChatBody` +
 `MediaStash`, path helpers. `src/index.ts` transform/hook wiring is thin glue validated
 live against OpenCode, not mocked.
+
+Operational pitfall: after editing `package.json` (especially renaming the package), the
+hot-reload instance can be disposed without a working replacement — media reads then fall
+back to native and fail confusingly with no `[oc-media]` log lines. Run
+`opencode service restart` and re-test; startup load resolves the local directory by its
+root `index.ts` regardless of the package name.
