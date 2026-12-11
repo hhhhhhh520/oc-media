@@ -82,6 +82,10 @@ read(某个.mp4)
 5. **验证。** 跑 `bun run typecheck` 和 `bun test`（注意：在 Windows 上若检出路径含空格，`imports.test.ts` 有一个既存失败——用无空格路径跑，或接受这一个失败）。然后实测矩阵：Google 直送路由、Responses 路由、Chat 路由 × 音频/视频 × 工作区内/外路径。插件会随文件编辑热重载（看日志里的 `loading plugin`）；如果钩子看起来还是旧的，重启服务并开新会话，以此为准。
 6. **发布。** 提交信息里点名所适配的核心变化（例如 “adapt to v2.5.x core stripping”），更新 README 里的版本支持说明，并向你维护的分支提 PR。
 
+## 已知限制：Messages 形状的路由
+
+在 OpenCode Go 的 Messages 路由上（例如 `qwen3.8-flash`），实测了五种拼法（2026-12）：同级/嵌套的 `video_url`、同级/嵌套的图片块、嵌套的 document 块。结果分别是网关参数错误、静默丢弃、上游“图片格式不合法”错误、传上 DashScope 但模型仍无感知、以及 PDF 文本提取失败。该路由的网关翻译无论哪种形状都不能把可感知的视频送到模型面前，因此插件故意不在 `tool_result` 块里拼接——模型收到诚实的 `[media attached: …]` 占位符，而不是错误或猜测。如果该网关将来开始转发上游能消费的形状，再重新评估此处。
+
 ## 版本支持说明
 
 | OpenCode 核心 | 插件状态 |

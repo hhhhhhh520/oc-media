@@ -84,7 +84,7 @@ git clone https://github.com/hhhhhhh520/opencode-oc-media.git
 
 ## 实测记录
 
-- **当前版本 — OpenCode v2.5.1**（对 OpenCode Go 网关实测）：`opencode-go/muse-ember-1.1-free` 读取一段 6 秒 MP4，画面帧和内嵌旁白均被感知（Responses 走 WebSocket），工作区外和工作区内路径都通过；`opencode-go/muse-spark-1.3-contributor` 读取了该 MP4，并正确转写了 MP3 旁白（仅在片段从半句切入处有少量误差）；`opencode-go/mimo-v2.6-flash` 经 Chat/HTTP 读取了 MP4 的画面帧和屏幕文字（这条路由没有拿到音轨，旁白来自画面内嵌字幕）。
+- **当前版本 — OpenCode v2.5.1**（对 OpenCode Go 网关实测）：`opencode-go/muse-ember-1.1-free` 读取一段 6 秒 MP4，画面帧和内嵌旁白均被感知（Responses 走 WebSocket），工作区外和工作区内路径都通过；`opencode-go/muse-spark-1.3-contributor` 读取了该 MP4，并正确转写了 MP3 旁白（仅在片段从半句切入处有少量误差）；`opencode-go/mimo-v2.6-flash` 经 Chat/HTTP 读取了 MP4 的画面帧和屏幕文字（这条路由没有拿到音轨，旁白来自画面内嵌字幕）；`opencode-go/qwen3.8-flash`（Messages 路由）**网关不支持**——实测五种拼法均被丢弃、拒绝或模型无感知，因此插件故意在那里只留占位符备注（见[适配手册](ADAPTATION.zh-CN.md)）。
 
 早期验证（OpenCode 2.0.26 / 2.4.3）：
 

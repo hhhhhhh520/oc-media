@@ -306,15 +306,25 @@ export function injectMediaIntoChatBody(
     }
     if (!Array.isArray(content)) continue
     for (let index = 0; index < content.length && injected < maxParts; index++) {
-      const part = content[index] as { type?: unknown; text?: unknown } | null
-      if (part === null || typeof part !== "object" || part.type !== "text" || typeof part.text !== "string") continue
-      const parts = partsForText(part.text, stash, sessionId, allowed, maxParts - injected)
-      if (parts.length === 0) continue
-      if (!deferAudio(message.role, part.text, parts)) {
-        content.splice(index + 1, 0, ...parts)
-        index += parts.length
+      const part = content[index] as { type?: unknown; text?: unknown; content?: unknown } | null
+      if (part === null || typeof part !== "object") continue
+      // Messages-shaped tool_result blocks are deliberately not spliced:
+      // every block shape probed on the OpenCode Go messages route
+      // (video_url/image/document, sibling or nested) was dropped or
+      // rejected by the gateway translator, so the honest placeholder
+      // note is the delivery there. See ADAPTATION.md.
+      if (part.type === "tool_result") continue
+      const texts = part.type === "text" && typeof part.text === "string" ? [part.text] : []
+      for (const text of texts) {
+        if (injected >= maxParts) break
+        const parts = partsForText(text, stash, sessionId, allowed, maxParts - injected)
+        if (parts.length === 0) continue
+        if (!deferAudio(message.role, text, parts)) {
+          content.splice(index + 1, 0, ...parts)
+          index += parts.length
+        }
+        injected += parts.length
       }
-      injected += parts.length
     }
   }
   flushAudio()
@@ -412,13 +422,14 @@ function partsForText(
   sessionId: string,
   allowed: ReadonlySet<MediaModality>,
   budget: number,
+  makeParts: (media: StashedMedia) => unknown[] = mediaPartsFor,
 ): unknown[] {
   if (budget <= 0) return []
   const media = stash.find(text, sessionId)
   if (!media) return []
   const modality = modalityOfStashed(media)
   if (modality === null || !allowed.has(modality)) return []
-  return mediaPartsFor(media)
+  return makeParts(media)
 }
 
 /**

@@ -142,7 +142,10 @@ OpenCode loads the plugin from that directory as-is.
   from both external and internal paths; `opencode-go/muse-spark-1.3-contributor` read the MP4
   and correctly transcribed the MP3 narration (minor errors only where the clip starts
   mid-sentence); `opencode-go/mimo-v2.6-flash` read the MP4 frames and on-screen text over
-  Chat/HTTP (its audio track was not obtained, so narration came from the burned-in subtitles).
+  Chat/HTTP (its audio track was not obtained, so narration came from the burned-in subtitles);
+  `opencode-go/qwen3.8-flash` (Messages route) is **not supported by the gateway** — five
+  spliced shapes probed live were all dropped, rejected, or unperceived, so the plugin
+  intentionally leaves the placeholder note there (see [ADAPTATION.md](ADAPTATION.md)).
 
 Earlier verification (OpenCode 2.0.26 / 2.4.3):
 

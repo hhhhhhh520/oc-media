@@ -114,6 +114,19 @@ faster — add it, reproduce, then remove it before committing):
    “adapt to v2.5.x core stripping”), update the version-support notes in
    the README, and open a PR against the branch you are maintaining.
 
+## Known limitation: Messages-shaped routes
+
+On the OpenCode Go messages route (e.g. `qwen3.8-flash`), five spliced shapes
+were probed live (2026-12): sibling/nested `video_url`, sibling/nested image
+blocks, and a nested document block. Results were, respectively, a gateway
+parameter error, a silent drop, an upstream "illegal image format" error, a
+DashScope file upload the model still could not perceive, and a PDF
+text-extraction failure. The gateway translator does not deliver perceivable
+video on this route in any shape we probed, so the plugin deliberately does
+not splice into `tool_result` blocks there — the model receives the honest
+`[media attached: …]` placeholder instead of an error or a guess. Revisit
+this if the gateway starts forwarding a shape the upstream model consumes.
+
 ## Version support notes
 
 | OpenCode core | Plugin state |

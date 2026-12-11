@@ -290,6 +290,14 @@ describe("injectMediaIntoChatBody", () => {
     ])
   })
 
+  test("messages-shaped tool_result blocks are deliberately not spliced (gateway has no perceivable shape)", () => {
+    const stash = stashWith(VIDEO)
+    const block = { type: "tool_result", tool_use_id: "toolu_1", content: noteTextFor(VIDEO) }
+    const body: { messages: unknown[] } = { messages: [{ role: "user", content: [block] }] }
+    expect(injectMediaIntoChatBody(body, stash, "ses_a", ALL, 8)).toBe(0)
+    expect(body.messages).toEqual([{ role: "user", content: [block] }])
+  })
+
   test("audio follows the complete parallel tool-result group even at the injection limit", () => {
     const stash = stashWith(AUDIO)
     const messages = [
